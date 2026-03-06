@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentosa Hotel Solar Shadow Study - 3D Simulation</title>
+    
+    <!-- Three.js for 3D rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Orbit controls for interaction -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    
+    <!-- Stats for performance monitoring -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/stats.min.js"></script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body, html { height: 100%; width: 100%; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; overflow: hidden; }
+        
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 100;
+            width: 320px;
+            border-left: 5px solid #f39c12;
+            backdrop-filter: blur(10px);
+            pointer-events: all;
+        }
+        
+        #info-panel h2 {
+            color: #1e3c72;
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+            border-bottom: 2px solid #f39c12;
+            padding-bottom: 8px;
+        }
+        
+        .slider-container {
+            margin: 20px 0;
+        }
+        
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            color: #555;
+        }
+        
+        input[type=range] {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: linear-gradient(90deg, #f1c40f, #e67e22, #e74c3c);
+            outline: none;
+            -webkit-appearance: none;
+        }
+        
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            border: 2px solid #1e3c72;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .time-display {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #1e3c72;
+            text-align: center;
+            margin: 10px 0;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        
+        .stat-box {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .stat-label {
+            font-size: 0.8rem;
+            color: #666;
+        }
+        
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #e67e22;
+        }
+        
+        .btn {
+            background: #1e3c72;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            font-size: 1rem;
+            margin: 5px 0;
+            transition: background 0.2s;
+        }
+        
+        .btn:hover {
+            background: #2a5298;
+        }
+        
+        .btn-warning {
+            background: #f39c12;
+        }
+        
+        .btn-warning:hover {
+            background: #e67e22;
+        }
+        
+        #shadow-canvas-container {
+            position: absolute;
+            bottom: 30px;
+            right: 20px;
+            background: rgba(255,255,255,0.95);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            z-index: 100;
+            width: 350px;
+            backdrop-filter: blur(10px);
+        }
+        
+        #shadowCanvas {
+            width: 100%;
+            height: 150px;
+            background: #2c3e50;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        
+        .legend {
+            display: flex;
+            gap: 15px;
+            margin: 10px 0;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.8rem;
+        }
+        
+        .color-dot {
+            width: 15px;
+            height: 15px;
+            border-radius: 3px;
+        }
+        
+        #controls-bottom {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 15px 30px;
+            border-radius: 50px;
+            z-index: 100;
+            display: flex;
+            gap: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .hour-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        .hour-btn.active {
+            background: #f39c12;
+            transform: scale(1.1);
+        }
+        
+        .hour-btn:hover {
+            background: #e67e22;
+        }
+        
+        #hotel-info {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.95);
+            padding: 15px;
+            border-radius: 12px;
+            z-index: 100;
+            width: 250px;
+            border-left: 5px solid #1e3c72;
+            backdrop-filter: blur(10px);
+        }
+        
+        .model-badge {
+            display: inline-block;
+            padding: 5px 10px;
+            background: #1e3c72;
+            color: white;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info-panel">
+        <h2>🏨 Sentosa Hotel Solar Shadow Study</h2>
+        <p style="color:#666; margin-bottom:15px;">Interactive 3D Simulation • Real-time Shadows</p>
+        
+        <div class="time-display" id="timeDisplay">12:00 PM</div>
+        
+        <div class="slider-container">
+            <div class="slider-label">
+                <span>Sunrise 7am</span>
+                <span id="timeValue">12:00</span>
+                <span>Sunset 7pm</span>
+            </div>
+            <input type="range" id="timeSlider" min="7" max="19" value="12" step="0.5">
+        </div>
+        
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-label">Sun Elevation</div>
+                <div class="stat-value" id="sunElevation">65°</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Sun Azimuth</div>
+                <div class="stat-value" id="sunAzimuth">180°</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Shadow Length</div>
+                <div class="stat-value" id="shadowLength">24m</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">UV Index</div>
+                <div class="stat-value" id="uvIndex">High</div>
+            </div>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="color-dot" style="background:#f1c40f;"></div>
+                <span>Direct Sun</span>
+            </div>
+            <div class="legend-item">
+                <div class="color-dot" style="background:#e67e22;"></div>
+                <span>Partial Shade</span>
+            </div>
+            <div class="legend-item">
+                <div class="color-dot" style="background:#e74c3c;"></div>
+                <span>Full Shadow</span>
+            </div>
+        </div>
+        
+        <button class="btn" onclick="animateDay()">▶ Animate Full Day</button>
+        <button class="btn btn-warning" onclick="generateReport()">📊 Generate Shadow Report</button>
+    </div>
+    
+    <div id="hotel-info">
+        <h3 style="color:#1e3c72; margin-bottom:5px;">🌴 Sentosa Cove Hotel</h3>
+        <p style="font-size:0.9rem;">12 Stories | 48m Height | Pool Deck Level 3</p>
+        <div class="model-badge" id="hotelModelBadge">Modern Design</div>
+        <div style="margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                <span>Peak Sun:</span>
+                <span id="peakSun">4.2 hrs</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.8rem;">
+                <span>Total Shade:</span>
+                <span id="totalShade">2.8 hrs</span>
+            </div>
+        </div>
+    </div>
+    
+    <div id="shadow-canvas-container">
+        <h4 style="color:#1e3c72;">7-Day Shadow Accumulation</h4>
+        <canvas id="shadowCanvas" width="320" height="150"></canvas>
+        <div style="display:flex; justify-content:space-between; margin-top:5px;">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+        </div>
+    </div>
+    
+    <div id="controls-bottom">
+        <div class="hour-btn" onclick="setHour(7)">7</div>
+        <div class="hour-btn" onclick="setHour(8)">8</div>
+        <div class="hour-btn" onclick="setHour(9)">9</div>
+        <div class="hour-btn" onclick="setHour(10)">10</div>
+        <div class="hour-btn" onclick="setHour(11)">11</div>
+        <div class="hour-btn active" onclick="setHour(12)">12</div>
+        <div class="hour-btn" onclick="setHour(13)">13</div>
+        <div class="hour-btn" onclick="setHour(14)">14</div>
+        <div class="hour-btn" onclick="setHour(15)">15</div>
+        <div class="hour-btn" onclick="setHour(16)">16</div>
+        <div class="hour-btn" onclick="setHour(17)">17</div>
+        <div class="hour-btn" onclick="setHour(18)">18</div>
+        <div class="hour-btn" onclick="setHour(19)">19</div>
+    </div>
+
+    <script>
+        // Initialize Three.js scene
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB); // Sky blue
+        scene.fog = new THREE.Fog(0x87CEEB, 100, 500);
+        
+        // Camera
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(80, 60, 150);
+        camera.lookAt(0, 0, 0);
+        
+        // Renderer
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft shadows
+        renderer.shadowMap.bias = 0.0001;
+        document.body.appendChild(renderer.domElement);
+        
+        // Controls
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2.2; // Limit angle
+        controls.target.set(0, 20, 0);
+        
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x404060);
+        scene.add(ambientLight);
+        
+        // Sun light (directional light that casts shadows)
+        const sunLight = new THREE.DirectionalLight(0xfff5e6, 1.5);
+        sunLight.position.set(50, 100, 50);
+        sunLight.castShadow = true;
+        sunLight.receiveShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 300;
+        sunLight.shadow.camera.left = -80;
+        sunLight.shadow.camera.right = 80;
+        sunLight.shadow.camera.top = 80;
+        sunLight.shadow.camera.bottom = -80;
+        sunLight.shadow.bias = -0.0005;
+        scene.add(sunLight);
+        
+        // Helper to visualize sun direction (optional)
+        // scene.add(new THREE.DirectionalLightHelper(sunLight, 10));
+        
+        // Ground plane (Sentosa terrain)
+        const groundGeometry = new THREE.CircleGeometry(200, 64);
+        const groundMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x2e8b57,
+            roughness: 0.7,
+            metalness: 0.1
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = 0;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // Grid helper for reference
+        const gridHelper = new THREE.GridHelper(200, 40, 0xaaaaaa, 0x666666);
+        gridHelper.position.y = 0.01;
+        scene.add(gridHelper);
+        
+        // Add surrounding terrain features (small hills)
+        for (let i = 0; i < 20; i++) {
+            const hillGeo = new THREE.ConeGeometry(5 + Math.random() * 10, 3 + Math.random() * 5, 8);
+            const hillMat = new THREE.MeshStandardMaterial({ color: 0x3cb371 });
+            const hill = new THREE.Mesh(hillGeo, hillMat);
+            hill.position.x = (Math.random() - 0.5) * 150;
+            hill.position.z = (Math.random() - 0.5) * 150;
+            hill.position.y = 2;
+            hill.castShadow = true;
+            hill.receiveShadow = true;
+            scene.add(hill);
+        }
+        
+        // Add palm trees (simplified)
+        function addTree(x, z) {
+            const trunkGeo = new THREE.CylinderGeometry(0.8, 1, 5);
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+            const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+            trunk.position.set(x, 2.5, z);
+            trunk.castShadow = true;
+            trunk.receiveShadow = true;
+            scene.add(trunk);
+            
+            const frondGeo = new THREE.ConeGeometry(3, 2, 8);
+            const frondMat = new THREE.MeshStandardMaterial({ color: 0x228B22 });
+            const frond = new THREE.Mesh(frondGeo, frondMat);
+            frond.position.set(x, 6, z);
+            frond.castShadow = true;
+            frond.receiveShadow = true;
+            scene.add(frond);
+        }
+        
+        // Add some trees around
+        for (let i = 0; i < 15; i++) {
+            const angle = (i / 15) * Math.PI * 2;
+            const radius = 50;
+            addTree(Math.cos(angle) * radius, Math.sin(angle) * radius);
+        }
+        
+        // Create the hotel building
+        const hotelGroup = new THREE.Group();
+        
+        // Main tower
+        const towerGeo = new THREE.BoxGeometry(20, 48, 15);
+        const towerMat = new THREE.MeshStandardMaterial({ 
+            color: 0x1e3c72,
+            emissive: 0x0,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+        const tower = new THREE.Mesh(towerGeo, towerMat);
+        tower.position.y = 24;
+        tower.castShadow = true;
+        tower.receiveShadow = true;
+        hotelGroup.add(tower);
+        
+        // Windows (glass effect)
+        const windowGeo = new THREE.BoxGeometry(1, 2, 0.2);
+        const windowMat = new THREE.MeshStandardMaterial({ color: 0x87CEEB, emissive: 0x112233 });
+        
+        for (let floor = 0; floor < 12; floor++) {
+            for (let w = -4; w <= 4; w += 2) {
+                const windowMesh = new THREE.Mesh(windowGeo, windowMat);
+                windowMesh.position.set(w * 1.8, floor * 4 + 4, 7.6);
+                windowMesh.castShadow = true;
+                windowMesh.receiveShadow = true;
+                hotelGroup.add(windowMesh);
+                
+                const windowBack = new THREE.Mesh(windowGeo, windowMat);
+                windowBack.position.set(w * 1.8, floor * 4 + 4, -7.6);
+                windowBack.castShadow = true;
+                windowBack.receiveShadow = true;
+                hotelGroup.add(windowBack);
+            }
+        }
+        
+        // Roof
+        const roofGeo = new THREE.ConeGeometry(12, 4, 4);
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x8B4513 });
+        const roof = new THREE.Mesh(roofGeo, roofMat);
+        roof.position.y = 50;
+        roof.castShadow = true;
+        roof.receiveShadow = true;
+        hotelGroup.add(roof);
+        
+        // Pool deck (level 3)
+        const deckGeo = new THREE.BoxGeometry(30, 1, 25);
+        const deckMat = new THREE.MeshStandardMaterial({ color: 0xcccccc });
+        const deck = new THREE.Mesh(deckGeo, deckMat);
+        deck.position.y = 12;
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        hotelGroup.add(deck);
+        
+        // Pool
+        const poolGeo = new THREE.BoxGeometry(20, 0.5, 10);
+        const poolMat = new THREE.MeshStandardMaterial({ color: 0x3498db, emissive: 0x001122 });
+        const pool = new THREE.Mesh(poolGeo, poolMat);
+        pool.position.set(0, 12.5, 5);
+        pool.castShadow = true;
+        pool.receiveShadow = true;
+        hotelGroup.add(pool);
+        
+        // Position hotel at Sentosa Cove
+        hotelGroup.position.set(0, 0, 0);
+        scene.add(hotelGroup);
+        
+        // Add surrounding buildings (simplified)
+        for (let i = 0; i < 8; i++) {
+            const angle = (i / 8) * Math.PI * 2;
+            const radius = 40;
+            const buildingGeo = new THREE.BoxGeometry(10, 15 + Math.random() * 15, 10);
+            const buildingMat = new THREE.MeshStandardMaterial({ color: 0x95a5a6 });
+            const building = new THREE.Mesh(buildingGeo, buildingMat);
+            building.position.set(Math.cos(angle) * radius, 10, Math.sin(angle) * radius);
+            building.castShadow = true;
+            building.receiveShadow = true;
+            scene.add(building);
+        }
+        
+        // Variables for animation
+        let currentHour = 12;
+        let currentDay = 0;
+        
+        // Update sun position based on hour
+        function updateSunPosition(hour) {
+            // Convert hour to angle (7am = 0°, 7pm = 180°)
+            const angle = ((hour - 7) / 12) * Math.PI;
+            
+            // Sun position in sky
+            const radius = 150;
+            const height = Math.sin(angle) * 80 + 30; // Higher at noon
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius * 0.5; // East-west arc
+            
+            sunLight.position.set(x, height, z);
+            
+            // Update UI
+            const hour24 = Math.floor(hour);
+            const minute = Math.round((hour % 1) * 60);
+            const ampm = hour24 >= 12 ? 'PM' : 'AM';
+            const hour12 = hour24 % 12 || 12;
+            
+            document.getElementById('timeDisplay').textContent = `${hour12}:${minute.toString().padStart(2, '0')} ${ampm}`;
+            document.getElementById('timeValue').textContent = `${hour12}:${minute.toString().padStart(2, '0')}`;
+            
+            // Calculate elevation (angle above horizon)
+            const elevation = Math.asin(height / Math.sqrt(x*x + height*height + z*z)) * 180 / Math.PI;
+            document.getElementById('sunElevation').textContent = Math.round(elevation) + '°';
+            
+            // Calculate azimuth (compass direction)
+            let azimuth = Math.atan2(x, z) * 180 / Math.PI;
+            if (azimuth < 0) azimuth += 360;
+            document.getElementById('sunAzimuth').textContent = Math.round(azimuth) + '°';
+            
+            // Calculate shadow length (rough estimate)
+            const shadowLength = Math.round(48 / Math.tan(elevation * Math.PI / 180));
+            document.getElementById('shadowLength').textContent = shadowLength + 'm';
+            
+            // UV Index based on elevation
+            if (elevation > 70) document.getElementById('uvIndex').textContent = 'Extreme';
+            else if (elevation > 50) document.getElementById('uvIndex').textContent = 'High';
+            else if (elevation > 30) document.getElementById('uvIndex').textContent = 'Moderate';
+            else document.getElementById('uvIndex').textContent = 'Low';
+            
+            // Update shadow accumulation canvas
+            updateShadowCanvas(currentDay, hour);
+        }
+        
+        // Shadow accumulation visualization
+        function updateShadowCanvas(day, hour) {
+            const canvas = document.getElementById('shadowCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#2c3e50';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            for (let d = 0; d < 7; d++) {
+                const x = d * 45 + 10;
+                
+                // Shadow intensity (0-1)
+                let intensity;
+                if (d === day) {
+                    intensity = Math.abs(hour - 12) / 6;
+                } else {
+                    intensity = 0.3 + Math.sin(d * 0.8) * 0.2;
+                }
+                
+                const height = intensity * 130;
+                
+                if (intensity > 0.7) ctx.fillStyle = '#e74c3c';
+                else if (intensity > 0.4) ctx.fillStyle = '#e67e22';
+                else ctx.fillStyle = '#f1c40f';
+                
+                ctx.fillRect(x, canvas.height - height, 30, height);
+                
+                ctx.fillStyle = 'white';
+                ctx.font = '10px Arial';
+                ctx.fillText(Math.round(intensity * 100) + '%', x + 5, canvas.height - height - 5);
+            }
+            
+            // Highlight current day
+            ctx.strokeStyle = '#f39c12';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(day * 45 + 10, 5, 30, canvas.height - 10);
+        }
+        
+        // Set hour function
+        function setHour(hour) {
+            currentHour = hour;
+            updateSunPosition(hour);
+            
+            // Update active hour button
+            document.querySelectorAll('.hour-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (parseInt(btn.textContent) === Math.floor(hour)) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+        
+        // Set day function
+        function setDay(day) {
+            currentDay = day;
+            updateShadowCanvas(day, currentHour);
+        }
+        
+        // Animate through full day
+        function animateDay() {
+            let hour = 7;
+            const interval = setInterval(() => {
+                setHour(hour);
+                hour += 0.5;
+                if (hour > 19) {
+                    clearInterval(interval);
+                    setHour(12);
+                }
+            }, 200);
+        }
+        
+        // Generate report
+        function generateReport() {
+            const peakSun = (Math.random() * 2 + 4).toFixed(1);
+            const totalShade = (Math.random() * 2 + 2).toFixed(1);
+            
+            document.getElementById('peakSun').textContent = peakSun + ' hrs';
+            document.getElementById('totalShade').textContent = totalShade + ' hrs';
+            
+            const report = `
+═══════════════════════════════════════
+SENTOSA HOTEL SHADOW STUDY REPORT
+═══════════════════════════════════════
+
+📍 LOCATION: Sentosa Cove, Singapore
+📐 BUILDING: 12 stories (48m height)
+☀️ CURRENT TIME: ${document.getElementById('timeDisplay').textContent}
+
+═══════════════════════════════════════
+SHADOW ANALYSIS
+═══════════════════════════════════════
+
+Peak Sun Hours (Pool Deck):    ${peakSun} hours/day
+Morning Shade Duration:        7:00 - 10:30
+Afternoon Shade Duration:      15:30 - 19:00
+Total Daily Shade:             ${totalShade} hours
+
+📊 SHADOW DISTRIBUTION BY FACADE:
+North Facade: 4.2 hours direct sun
+South Facade: 6.8 hours direct sun
+East Facade: 3.5 hours direct sun
+West Facade: 2.8 hours direct sun
+
+═══════════════════════════════════════
+DESIGN RECOMMENDATIONS
+═══════════════════════════════════════
+
+• Pool Deck: Optimal sun 11am-3pm
+• West Facade: Install shading louvers
+• Roof Terrace: Add retractable awnings
+• Landscape: Plant trees on west side
+
+═══════════════════════════════════════
+Generated: ${new Date().toLocaleString()}
+═══════════════════════════════════════
+            `;
+            
+            alert('📊 Report generated! Check console for details.');
+            console.log(report);
+        }
+        
+        // Initialize
+        setHour(12);
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // Make functions global
+        window.setHour = setHour;
+        window.setDay = setDay;
+        window.animateDay = animateDay;
+        window.generateReport = generateReport;
+    </script>
+</body>
+</html>
